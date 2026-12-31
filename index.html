@@ -1,0 +1,1155 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" id="htmlRoot">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DistroCRM v3 | نظام تسيير الموزعين وخطوط السير</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <script src="https://unpkg.com/@phosphor-icons/web"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              red: '#DC2626',
+              redHover: '#B91C1C',
+              soft: '#FEE2E2',
+              dark: '#111827',
+              muted: '#6B7280',
+              bg: '#F5F6F8',
+              border: '#E5E7EB'
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      background-color: #F5F6F8;
+      color: #111827;
+      font-family: 'Cairo', sans-serif;
+      overflow-x: hidden;
+    }
+    html[lang="fr"] body, html[lang="en"] body {
+      font-family: 'Inter', sans-serif;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .card-white {
+      background: #FFFFFF;
+      border: 1px solid #E5E7EB;
+      box-shadow: 0 2px 10px rgba(17, 24, 39, 0.03);
+      transition: box-shadow 0.2s ease;
+    }
+    .card-white:hover { box-shadow: 0 10px 25px -5px rgba(17, 24, 39, 0.08); }
+    .nav-item.active {
+      background-color: #DC2626;
+      color: #FFFFFF;
+      box-shadow: 0 6px 14px -3px rgba(220, 38, 38, 0.35);
+    }
+    .nav-item.active i { color: #FFFFFF; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #F5F6F8; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #DC2626; }
+
+    /* تنسيق الطباعة للوصل الحراري / A4 */
+    @media print {
+      body * { visibility: hidden !important; }
+      #receiptPrintArea, #receiptPrintArea * { visibility: visible !important; }
+      #receiptPrintArea {
+        position: fixed !important;
+        inset: 0 !important;
+        background: #FFFFFF !important;
+        padding: 12px !important;
+        margin: 0 !important;
+        box-shadow: none !important;
+        border: none !important;
+        width: 100% !important;
+        max-width: 80mm !important;
+      }
+      .no-print { display: none !important; }
+    }
+  </style>
+  <link rel="manifest" href="manifest.json" />
+<meta name="theme-color" content="#DC2626" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<link rel="apple-touch-icon" href="icon-192.png" />
+</head>
+<body class="antialiased pb-20 lg:pb-0">
+
+  <!-- شاشة تسجيل الدخول (صاحب العمل أو الموزّع) -->
+  <div id="loginScreen" class="fixed inset-0 z-50 bg-brand-bg flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl border border-brand-border shadow-xl w-full max-w-md p-7 space-y-6">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-11 h-11 rounded-2xl bg-brand-red text-white flex items-center justify-center shadow-md shadow-red-600/25">
+            <i class="ph-fill ph-truck text-2xl"></i>
+          </div>
+          <div>
+            <div class="text-2xl font-black text-brand-dark leading-none">Distro<span class="text-brand-red">CRM</span></div>
+            <div class="text-[11px] font-bold text-brand-muted mt-1" data-i18n="login_sub">بوابة تسجيل الدخول</div>
+          </div>
+        </div>
+        <div class="flex items-center bg-gray-100 p-1 rounded-xl border border-brand-border">
+          <button onclick="setLanguage('ar')" data-lang="ar" class="lang-btn px-2 py-1 rounded-lg text-[11px] font-extrabold">AR</button>
+          <button onclick="setLanguage('fr')" data-lang="fr" class="lang-btn px-2 py-1 rounded-lg text-[11px] font-extrabold">FR</button>
+          <button onclick="setLanguage('en')" data-lang="en" class="lang-btn px-2 py-1 rounded-lg text-[11px] font-extrabold">EN</button>
+        </div>
+      </div>
+
+      <form onsubmit="handleLogin(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-gray-600 mb-1.5" data-i18n="login_account">اختر الحساب</label>
+          <select id="loginUserSelect" class="w-full px-4 py-3 rounded-xl bg-gray-50 border border-gray-200 text-sm font-bold focus:outline-none focus:border-brand-red"></select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-gray-600 mb-1.5" data-i18n="login_pin">رمز الدخول (PIN)</label>
+          <input id="loginPin" type="password" dir="ltr" required placeholder="••••"
+                 class="w-full px-4 py-3 rounded-xl bg-gray-50 border border-gray-200 text-sm font-bold tracking-widest focus:outline-none focus:border-brand-red" />
+          <p id="loginError" class="hidden text-xs font-bold text-red-600 mt-1.5"></p>
+        </div>
+        <button type="submit" class="w-full py-3.5 rounded-xl bg-brand-red hover:bg-brand-redHover text-white font-extrabold text-sm shadow-md shadow-red-600/20 transition" data-i18n="btn_login">
+          دخول إلى النظام
+        </button>
+      </form>
+
+      <div class="bg-gray-50 border border-gray-200 rounded-2xl p-3.5 text-[11px] text-gray-600 space-y-1">
+        <div class="font-extrabold text-brand-dark" data-i18n="demo_creds_title">رموز الدخول التجريبية:</div>
+        <div><span class="font-bold">صاحب العمل (Admin):</span> <code class="bg-white px-1.5 py-0.5 rounded border">admin</code></div>
+        <div><span class="font-bold">كريم:</span> <code class="bg-white px-1.5 py-0.5 rounded border">1111</code> | <span class="font-bold">طارق:</span> <code class="bg-white px-1.5 py-0.5 rounded border">2222</code> | <span class="font-bold">سمير:</span> <code class="bg-white px-1.5 py-0.5 rounded border">3333</code></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- التطبيق الرئيسي -->
+  <div id="appShell" class="hidden flex min-h-screen">
+    <!-- الشريط الجانبي للكمبيوتر -->
+    <aside class="hidden lg:flex flex-col w-64 bg-white border-e border-brand-border sticky top-0 h-screen shrink-0 p-5 justify-between">
+      <div>
+        <div class="flex items-center gap-2.5 px-2 mb-6">
+          <div class="w-10 h-10 rounded-xl bg-brand-red text-white flex items-center justify-center shadow-md shadow-red-600/25">
+            <i class="ph-fill ph-truck text-2xl"></i>
+          </div>
+          <div>
+            <div class="text-xl font-black tracking-tight text-brand-dark leading-none">Distro<span class="text-brand-red">CRM</span></div>
+            <div id="sidebarUserBadge" class="text-[11px] font-bold text-brand-red mt-0.5">—</div>
+          </div>
+        </div>
+
+        <nav class="space-y-1.5" id="desktopNav">
+          <button onclick="switchTab('dashboard')" data-tab="dashboard" class="nav-item active w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold text-gray-600 hover:bg-gray-100 transition">
+            <i class="ph-bold ph-squares-four text-lg text-gray-400"></i>
+            <span data-i18n="nav_dashboard">لوحة التحكم</span>
+          </button>
+          <button onclick="switchTab('clients')" data-tab="clients" class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold text-gray-600 hover:bg-gray-100 transition">
+            <i class="ph-bold ph-storefront text-lg text-gray-400"></i>
+            <span data-i18n="nav_clients">العملاء والمحلات</span>
+          </button>
+          <button onclick="switchTab('stock')" data-tab="stock" class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold text-gray-600 hover:bg-gray-100 transition">
+            <i class="ph-bold ph-package text-lg text-gray-400"></i>
+            <span data-i18n="nav_stock">حمولة الشاحنة</span>
+          </button>
+          <button onclick="switchTab('routes')" data-tab="routes" class="admin-only nav-item w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold text-gray-600 hover:bg-gray-100 transition">
+            <i class="ph-bold ph-map-pin-line text-lg text-gray-400"></i>
+            <span data-i18n="nav_routes">خط السير والتسليم</span>
+          </button>
+          <button onclick="switchTab('sales')" data-tab="sales" class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold text-gray-600 hover:bg-gray-100 transition">
+            <i class="ph-bold ph-receipt text-lg text-gray-400"></i>
+            <span data-i18n="nav_sales">المبيعات والوصولات</span>
+          </button>
+          <button onclick="switchTab('drivers')" data-tab="drivers" class="admin-only nav-item w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold text-gray-600 hover:bg-gray-100 transition">
+            <i class="ph-bold ph-users-three text-lg text-gray-400"></i>
+            <span data-i18n="nav_drivers">الموزعون والصلاحيات</span>
+          </button>
+          <button onclick="switchTab('reports')" data-tab="reports" class="admin-only nav-item w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold text-gray-600 hover:bg-gray-100 transition">
+            <i class="ph-bold ph-chart-bar text-lg text-gray-400"></i>
+            <span data-i18n="nav_reports">الجرد والتقارير</span>
+          </button>
+        </nav>
+      </div>
+
+      <div class="space-y-2.5 pt-4 border-t border-brand-border">
+        <div class="flex items-center gap-2 px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold">
+          <i class="ph-fill ph-check-circle text-base"></i>
+          <span data-i18n="offline_ready">حفظ محلي (أوفلاين) نشط</span>
+        </div>
+        <button onclick="logout()" class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-gray-100 hover:bg-red-50 hover:text-brand-red text-gray-700 text-xs font-bold transition">
+          <i class="ph-bold ph-sign-out"></i>
+          <span data-i18n="btn_logout">تبديل الحساب / خروج</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- المحتوى الرئيسي -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <header class="bg-white border-b border-brand-border sticky top-0 z-30 px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+        <div class="flex lg:hidden items-center gap-2">
+          <div class="w-8 h-8 rounded-lg bg-brand-red text-white flex items-center justify-center">
+            <i class="ph-fill ph-truck text-lg"></i>
+          </div>
+          <span class="font-black text-base text-brand-dark">Distro<span class="text-brand-red">CRM</span></span>
+        </div>
+
+        <div class="hidden sm:flex items-center flex-1 max-w-md relative">
+          <i class="ph-bold ph-magnifying-glass absolute start-3.5 text-gray-400"></i>
+          <input id="globalSearch" oninput="renderAll()" type="text"
+                 class="w-full ps-10 pe-4 py-2 rounded-xl bg-gray-100 border border-transparent focus:bg-white focus:border-brand-red text-sm focus:outline-none transition"
+                 placeholder="ابحث عن محل، رقم هاتف، أو منطقة..." />
+        </div>
+
+        <div class="flex items-center gap-2">
+          <div class="flex items-center bg-gray-100 p-1 rounded-xl border border-brand-border">
+            <button onclick="setLanguage('ar')" data-lang="ar" class="lang-btn px-2.5 py-1 rounded-lg text-xs font-extrabold transition">AR</button>
+            <button onclick="setLanguage('fr')" data-lang="fr" class="lang-btn px-2.5 py-1 rounded-lg text-xs font-extrabold transition">FR</button>
+            <button onclick="setLanguage('en')" data-lang="en" class="lang-btn px-2.5 py-1 rounded-lg text-xs font-extrabold transition">EN</button>
+          </div>
+          <button onclick="openTransactionModal()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-brand-red hover:bg-brand-redHover text-white text-xs sm:text-sm font-bold shadow-sm transition">
+            <i class="ph-bold ph-plus"></i>
+            <span class="hidden sm:inline" data-i18n="btn_new_op">عملية جديدة</span>
+          </button>
+          <button onclick="logout()" class="lg:hidden p-2 rounded-xl bg-gray-100 text-gray-700" title="خروج">
+            <i class="ph-bold ph-sign-out text-lg"></i>
+          </button>
+        </div>
+      </header>
+
+      <main class="p-4 sm:p-6 max-w-7xl w-full mx-auto space-y-6">
+
+        <!-- 1. لوحة التحكم -->
+        <section id="tab-dashboard" class="tab-view space-y-6">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h1 class="text-2xl font-black text-brand-dark" data-i18n="dash_title">لوحة التحكم</h1>
+              <p id="dashRoleNote" class="text-sm text-brand-muted"></p>
+            </div>
+            <button onclick="openClientModal()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-brand-border hover:border-brand-red text-sm font-bold text-brand-dark transition">
+              <i class="ph-bold ph-storefront text-brand-red"></i>
+              <span data-i18n="btn_add_client">إضافة محل جديد</span>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="card-white rounded-2xl p-5 flex items-center justify-between">
+              <div>
+                <div class="text-xs font-bold text-brand-muted mb-1" data-i18n="kpi_clients">المحلات</div>
+                <div id="kpiClients" class="text-2xl sm:text-3xl font-black text-brand-dark tabular-nums">0</div>
+              </div>
+              <div class="w-12 h-12 rounded-2xl bg-red-50 text-brand-red flex items-center justify-center"><i class="ph-fill ph-storefront text-2xl"></i></div>
+            </div>
+            <div class="card-white rounded-2xl p-5 flex items-center justify-between">
+              <div>
+                <div class="text-xs font-bold text-brand-muted mb-1" data-i18n="kpi_sales">مبيعات الكاش</div>
+                <div id="kpiCash" class="text-xl sm:text-2xl font-black text-emerald-600 tabular-nums">0 دج</div>
+              </div>
+              <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center"><i class="ph-fill ph-wallet text-2xl"></i></div>
+            </div>
+            <div class="card-white rounded-2xl p-5 flex items-center justify-between">
+              <div>
+                <div class="text-xs font-bold text-brand-muted mb-1" data-i18n="kpi_debt">إجمالي الكريدي</div>
+                <div id="kpiDebt" class="text-xl sm:text-2xl font-black text-brand-red tabular-nums">0 دج</div>
+              </div>
+              <div class="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center"><i class="ph-fill ph-clock-countdown text-2xl"></i></div>
+            </div>
+            <div class="card-white rounded-2xl p-5 flex items-center justify-between">
+              <div>
+                <div class="text-xs font-bold text-brand-muted mb-1" data-i18n="kpi_van_rem">المتبقي بالشاحنة</div>
+                <div id="kpiVanRem" class="text-2xl sm:text-3xl font-black text-brand-dark tabular-nums">0</div>
+              </div>
+              <div class="w-12 h-12 rounded-2xl bg-gray-100 text-brand-dark flex items-center justify-center"><i class="ph-fill ph-package text-2xl"></i></div>
+            </div>
+          </div>
+
+          <div class="grid lg:grid-cols-12 gap-5">
+            <div class="lg:col-span-8 card-white rounded-2xl p-5">
+              <div class="flex items-center justify-between mb-4">
+                <h2 class="text-base font-extrabold text-brand-dark" data-i18n="chart_sales">نظرة عامة على المبيعات والتحصيل</h2>
+                <span class="px-2.5 py-1 rounded-lg bg-red-50 text-brand-red text-xs font-bold" data-i18n="chart_period">آخر 6 أشهر</span>
+              </div>
+              <div class="h-64"><canvas id="salesLineChart"></canvas></div>
+            </div>
+            <div class="lg:col-span-4 card-white rounded-2xl p-5 flex flex-col">
+              <h2 class="text-base font-extrabold text-brand-dark mb-4" data-i18n="chart_status">توزيع العمليات</h2>
+              <div class="h-52 flex items-center justify-center"><canvas id="statusDonutChart"></canvas></div>
+              <div id="donutLegend" class="mt-4 space-y-2 text-xs font-bold"></div>
+            </div>
+          </div>
+
+          <div class="card-white rounded-2xl p-5">
+            <div class="flex items-center justify-between mb-4">
+              <h2 class="text-base font-extrabold text-brand-dark" data-i18n="recent_act">آخر العمليات والوصولات</h2>
+              <button onclick="switchTab('sales')" class="text-xs font-bold text-brand-red hover:underline" data-i18n="view_all">عرض الكل</button>
+            </div>
+            <div id="recentActivitiesList" class="divide-y divide-gray-100"></div>
+          </div>
+        </section>
+
+        <!-- 2. العملاء والمحلات -->
+        <section id="tab-clients" class="tab-view hidden space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h1 class="text-2xl font-black text-brand-dark" data-i18n="nav_clients">العملاء والمحلات</h1>
+              <p class="text-sm text-brand-muted" data-i18n="clients_sub">كل محل محفوظ بموقعه الجغرافي، ملخص آخر طلبية، وزر واتساب مباشر</p>
+            </div>
+            <button onclick="openClientModal()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-red hover:bg-brand-redHover text-white text-sm font-bold shadow-sm transition">
+              <i class="ph-bold ph-plus"></i>
+              <span data-i18n="btn_add_client">إضافة محل جديد</span>
+            </button>
+          </div>
+          <div class="flex flex-wrap gap-2" id="zoneFilterBar"></div>
+          <div id="clientsGrid" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        </section>
+
+        <!-- 3. حمولة الشاحنة -->
+        <section id="tab-stock" class="tab-view hidden space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h1 class="text-2xl font-black text-brand-dark" data-i18n="nav_stock">حمولة الشاحنة</h1>
+              <p class="text-sm text-brand-muted" data-i18n="stock_sub">تابع الكمية التي أخذها عامل التوصيل صباحاً، المباع، المرتجع، والمتبقي تلقائياً</p>
+            </div>
+            <button onclick="openStockModal()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-red hover:bg-brand-redHover text-white text-sm font-bold shadow-sm transition">
+              <i class="ph-bold ph-plus"></i>
+              <span data-i18n="btn_add_stock">إضافة صنف للحمولة</span>
+            </button>
+          </div>
+          <div class="card-white rounded-2xl overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm text-start">
+                <thead class="bg-gray-50 border-b border-brand-border text-xs font-extrabold text-brand-muted uppercase">
+                  <tr>
+                    <th class="px-5 py-3.5 text-start" data-i18n="th_product">الصنف</th>
+                    <th class="px-5 py-3.5 text-start" data-i18n="th_driver">الموزع</th>
+                    <th class="px-5 py-3.5 text-center" data-i18n="th_loaded">المحمول</th>
+                    <th class="px-5 py-3.5 text-center" data-i18n="th_sold">المباع</th>
+                    <th class="px-5 py-3.5 text-center" data-i18n="th_returned">المرتجع</th>
+                    <th class="px-5 py-3.5 text-center" data-i18n="th_remaining">المتبقي</th>
+                    <th class="px-5 py-3.5 text-end" data-i18n="th_actions">إجراء</th>
+                  </tr>
+                </thead>
+                <tbody id="stockTableBody" class="divide-y divide-gray-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. خط السير والتسليم (للمدير) -->
+        <section id="tab-routes" class="tab-view hidden space-y-5">
+          <div>
+            <h1 class="text-2xl font-black text-brand-dark" data-i18n="nav_routes">خط السير والتسليم</h1>
+            <p class="text-sm text-brand-muted" data-i18n="routes_sub">إذا غاب موزع أو تغيّر، أسند منطقته لموزع آخر في ثانية واحدة دون ضياع أي محل أو موقع</p>
+          </div>
+          <div id="routesHandoverGrid" class="grid md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        </section>
+
+        <!-- 5. المبيعات والوصولات -->
+        <section id="tab-sales" class="tab-view hidden space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h1 class="text-2xl font-black text-brand-dark" data-i18n="nav_sales">المبيعات والوصولات</h1>
+              <p class="text-sm text-brand-muted" data-i18n="sales_sub">اضغط أيقونة الطباعة بجانب أي عملية لاستخراج وصل حراري أو إرساله للزبون</p>
+            </div>
+            <button onclick="openTransactionModal()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-red hover:bg-brand-redHover text-white text-sm font-bold shadow-sm transition">
+              <i class="ph-bold ph-plus"></i>
+              <span data-i18n="btn_new_op">عملية جديدة</span>
+            </button>
+          </div>
+          <div class="card-white rounded-2xl overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm text-start">
+                <thead class="bg-gray-50 border-b border-brand-border text-xs font-extrabold text-brand-muted uppercase">
+                  <tr>
+                    <th class="px-4 py-3.5 text-start" data-i18n="th_client">المحل</th>
+                    <th class="px-4 py-3.5 text-start" data-i18n="th_order_summary">ملخص الطلبية</th>
+                    <th class="px-4 py-3.5 text-start" data-i18n="th_type">النوع</th>
+                    <th class="px-4 py-3.5 text-start" data-i18n="th_amount">المبلغ</th>
+                    <th class="px-4 py-3.5 text-start" data-i18n="th_driver">الموزع</th>
+                    <th class="px-4 py-3.5 text-end" data-i18n="th_receipt">الوصل</th>
+                  </tr>
+                </thead>
+                <tbody id="transactionsTableBody" class="divide-y divide-gray-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 6. الموزّعون والصلاحيات (للمدير فقط) -->
+        <section id="tab-drivers" class="tab-view hidden space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h1 class="text-2xl font-black text-brand-dark" data-i18n="nav_drivers">الموزعون والصلاحيات</h1>
+              <p class="text-sm text-brand-muted" data-i18n="drivers_sub">أضف كل موزع وحدد له رمز دخول (PIN) خاص به ليرى محلاته فقط</p>
+            </div>
+            <button onclick="openDriverModal()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-red hover:bg-brand-redHover text-white text-sm font-bold shadow-sm transition">
+              <i class="ph-bold ph-user-plus"></i>
+              <span data-i18n="btn_add_driver">إضافة موزع جديد</span>
+            </button>
+          </div>
+          <div id="driversGrid" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        </section>
+
+        <!-- 7. الجرد والتقارير (للمدير فقط) -->
+        <section id="tab-reports" class="tab-view hidden space-y-5">
+          <div>
+            <h1 class="text-2xl font-black text-brand-dark" data-i18n="nav_reports">الجرد والتقارير</h1>
+            <p class="text-sm text-brand-muted" data-i18n="reports_sub">ملخص أداء كل موزع</p>
+          </div>
+          <div id="driverReportsGrid" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- شريط التنقل السفلي للهاتف -->
+  <nav id="mobileNav" class="hidden lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-brand-border grid grid-cols-5 h-16 px-1">
+    <button onclick="switchTab('dashboard')" data-tab="dashboard" class="mob-nav active flex flex-col items-center justify-center gap-0.5 text-brand-red">
+      <i class="ph-fill ph-squares-four text-xl"></i><span class="text-[10px] font-bold" data-i18n="nav_dashboard_short">الرئيسية</span>
+    </button>
+    <button onclick="switchTab('clients')" data-tab="clients" class="mob-nav flex flex-col items-center justify-center gap-0.5 text-gray-400">
+      <i class="ph-bold ph-storefront text-xl"></i><span class="text-[10px] font-bold" data-i18n="nav_clients_short">المحلات</span>
+    </button>
+    <button onclick="switchTab('stock')" data-tab="stock" class="mob-nav flex flex-col items-center justify-center gap-0.5 text-gray-400">
+      <i class="ph-bold ph-package text-xl"></i><span class="text-[10px] font-bold" data-i18n="nav_stock_short">الحمولة</span>
+    </button>
+    <button onclick="switchTab('sales')" data-tab="sales" class="mob-nav flex flex-col items-center justify-center gap-0.5 text-gray-400">
+      <i class="ph-bold ph-receipt text-xl"></i><span class="text-[10px] font-bold" data-i18n="nav_sales_short">الوصولات</span>
+    </button>
+    <button onclick="switchTab('drivers')" data-tab="drivers" class="admin-only mob-nav flex flex-col items-center justify-center gap-0.5 text-gray-400">
+      <i class="ph-bold ph-users-three text-xl"></i><span class="text-[10px] font-bold" data-i18n="nav_drivers_short">الموزعون</span>
+    </button>
+  </nav>
+
+  <!-- نافذة معاينة وطباعة الوصل -->
+  <div id="receiptModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+    <div class="bg-white rounded-3xl w-full max-w-sm p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-gray-100 pb-3 no-print">
+        <h3 class="font-black text-brand-dark" data-i18n="receipt_title">وصل تسليم / مبيعات</h3>
+        <button onclick="closeModal('receiptModal')" class="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center"><i class="ph-bold ph-x"></i></button>
+      </div>
+      <div id="receiptPrintArea" class="bg-white border border-dashed border-gray-300 rounded-2xl p-4 text-sm space-y-2.5"></div>
+      <div class="grid grid-cols-2 gap-2.5 no-print">
+        <button onclick="window.print()" class="py-2.5 rounded-xl bg-brand-red hover:bg-brand-redHover text-white text-xs font-bold flex items-center justify-center gap-1.5">
+          <i class="ph-bold ph-printer text-base"></i><span data-i18n="btn_print">طباعة الوصل</span>
+        </button>
+        <a id="receiptWaBtn" href="#" target="_blank" rel="noopener" class="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1.5">
+          <i class="ph-fill ph-whatsapp-logo text-base"></i><span data-i18n="btn_wa">واتساب</span>
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- نافذة إضافة / تعديل موزع -->
+  <div id="driverModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+    <div class="bg-white rounded-3xl w-full max-w-md p-6 shadow-2xl">
+      <div class="flex items-center justify-between pb-4 mb-4 border-b border-gray-100">
+        <h3 class="text-lg font-black text-brand-dark" data-i18n="btn_add_driver">إضافة موزع جديد</h3>
+        <button onclick="closeModal('driverModal')" class="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center"><i class="ph-bold ph-x"></i></button>
+      </div>
+      <form onsubmit="saveDriver(event)" class="space-y-3.5">
+        <input type="hidden" id="dId" />
+        <div>
+          <label class="block text-xs font-bold text-gray-600 mb-1" data-i18n="lbl_driver_name">اسم الموزع</label>
+          <input id="dName" required class="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-gray-600 mb-1" data-i18n="lbl_phone">رقم الهاتف</label>
+          <input id="dPhone" dir="ltr" required class="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-gray-600 mb-1" data-i18n="login_pin">رمز الدخول (PIN)</label>
+            <input id="dPin" dir="ltr" required placeholder="4444" class="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-600 mb-1" data-i18n="lbl_zone">المنطقة</label>
+            <input id="dZone" required class="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm" />
+          </div>
+        </div>
+        <button type="submit" class="w-full py-3 rounded-xl bg-brand-red hover:bg-brand-redHover text-white font-bold text-sm" data-i18n="btn_save">حفظ حساب الموزع</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- نافذة إضافة / تعديل محل -->
+  <div id="clientModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+    <div class="bg-white rounded-3xl w-full max-w-lg p-6 shadow-2xl max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-4 mb-4 border-b border-gray-100">
+        <h3 class="text-lg font-black text-brand-dark" data-i18n="btn_add_client">إضافة محل جديد</h3>
+        <button onclick="closeModal('clientModal')" class="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center"><i class="ph-bold ph-x"></i></button>
+      </div>
+      <form onsubmit="saveClient(event)" class="space-y-3.5">
+        <input type="hidden" id="cId" />
+        <div class="grid sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-gray-600 mb-1" data-i18n="lbl_shop">اسم المحل</label>
+            <input id="cShop" required class="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-600 mb-1" data-i18n="lbl_owner">اسم صاحب المحل</label>
+            <input id="cOwner" required class="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm" />
+          </div>
+        </div>
+        <div class="grid sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-gray-600 mb-1" data-i18n="lbl_phone">رقم الهاتف</label>
+            <input id="cPhone" required dir="ltr" class="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-600 mb-1" data-i18n="lbl_zone">المنطقة</label>
+            <input id="cZone" required class="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm" />
+          </div>
+        </div>
+        <div class="grid sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-gray-600 mb-1" data-i18n="lbl_driver">الموزع المسؤول</label>
+            <select id="cDriver" required class="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-600 mb-1" data-i18n="lbl_debt">الدين الحالي (دج)</label>
+            <input id="cDebt" type="number" min="0" value="0" class="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm" />
+          </div>
+        </div>
+        <div class="bg-blue-50/70 border border-blue-200 rounded-2xl p-3 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <label class="text-xs font-extrabold text-blue-900" data-i18n="lbl_maps">الموقع الجغرافي (GPS)</label>
+            <button type="button" id="gpsBtn" onclick="captureGPS()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">
+              <i class="ph-bold ph-crosshair"></i><span data-i18n="btn_pin_gps">تثبيت موقعي الآن</span>
+            </button>
+          </div>
+          <input id="cMaps" type="url" dir="ltr" class="w-full px-3 py-2 rounded-xl bg-white border border-blue-200 text-xs" placeholder="https://maps.google.com/?q=..." />
+          <p id="gpsStatus" class="hidden text-[11px] font-bold"></p>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-gray-600 mb-1" data-i18n="lbl_notes">ملاحظات</label>
+          <textarea id="cNotes" rows="2" class="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm"></textarea>
+        </div>
+        <button type="submit" class="w-full py-3 rounded-xl bg-brand-red hover:bg-brand-redHover text-white font-bold text-sm" data-i18n="btn_save">حفظ البيانات</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- نافذة تسجيل عملية -->
+  <div id="txModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+    <div class="bg-white rounded-3xl w-full max-w-md p-6 shadow-2xl">
+      <div class="flex items-center justify-between pb-4 mb-4 border-b border-gray-100">
+        <h3 class="text-lg font-black text-brand-dark" data-i18n="btn_new_op">عملية جديدة</h3>
+        <button onclick="closeModal('txModal')" class="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center"><i class="ph-bold ph-x"></i></button>
+      </div>
+      <form onsubmit="saveTransaction(event)" class="space-y-3.5">
+        <div>
+          <label class="block text-xs font-bold text-gray-600 mb-1" data-i18n="th_client">المحل / العميل</label>
+          <select id="tClient" required class="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm"></select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-gray-600 mb-1" data-i18n="th_type">نوع العملية</label>
+          <select id="tType" required class="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm">
+            <option value="cash" data-i18n="type_cash">بيع كاش</option>
+            <option value="credit" data-i18n="type_credit">بيع كريدي</option>
+            <option value="payment" data-i18n="type_payment">تحصيل دين</option>
+            <option value="return" data-i18n="type_return">مرتجع</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-gray-600 mb-1" data-i18n="th_order_summary">ملخص الطلبية</label>
+          <textarea id="tOrder" rows="2" class="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm" placeholder="مثال: 10 كرتون زيت + 5 علب سكر"></textarea>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-gray-600 mb-1" data-i18n="th_amount">المبلغ (دج)</label>
+          <input id="tAmount" type="number" min="1" required class="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm" />
+        </div>
+        <button type="submit" class="w-full py-3 rounded-xl bg-brand-red hover:bg-brand-redHover text-white font-bold text-sm flex items-center justify-center gap-2">
+          <i class="ph-bold ph-printer"></i><span data-i18n="btn_save_print">حفظ وطباعة الوصل</span>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- نافذة حمولة الشاحنة -->
+  <div id="stockModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+    <div class="bg-white rounded-3xl w-full max-w-md p-6 shadow-2xl">
+      <div class="flex items-center justify-between pb-4 mb-4 border-b border-gray-100">
+        <h3 class="text-lg font-black text-brand-dark" data-i18n="btn_add_stock">إضافة صنف للحمولة</h3>
+        <button onclick="closeModal('stockModal')" class="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center"><i class="ph-bold ph-x"></i></button>
+      </div>
+      <form onsubmit="saveStock(event)" class="space-y-3.5">
+        <input type="hidden" id="sId" />
+        <div>
+          <label class="block text-xs font-bold text-gray-600 mb-1" data-i18n="th_product">الصنف</label>
+          <input id="sProduct" required class="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-gray-600 mb-1" data-i18n="th_driver">الموزع</label>
+          <select id="sDriver" required class="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm"></select>
+        </div>
+        <div class="grid grid-cols-3 gap-2.5">
+          <div><label class="block text-xs font-bold text-gray-600 mb-1" data-i18n="th_loaded">المحمول</label><input id="sLoaded" type="number" min="0" required class="w-full px-3 py-2 rounded-xl bg-gray-50 border border-gray-200 text-sm" /></div>
+          <div><label class="block text-xs font-bold text-gray-600 mb-1" data-i18n="th_sold">المباع</label><input id="sSold" type="number" min="0" value="0" class="w-full px-3 py-2 rounded-xl bg-gray-50 border border-gray-200 text-sm" /></div>
+          <div><label class="block text-xs font-bold text-gray-600 mb-1" data-i18n="th_returned">المرتجع</label><input id="sReturned" type="number" min="0" value="0" class="w-full px-3 py-2 rounded-xl bg-gray-50 border border-gray-200 text-sm" /></div>
+        </div>
+        <button type="submit" class="w-full py-3 rounded-xl bg-brand-red hover:bg-brand-redHover text-white font-bold text-sm" data-i18n="btn_save">حفظ</button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'distrocrm_data_v3';
+    let currentLang = 'ar';
+    let currentUser = null; // { role: 'admin' | 'driver', name: string }
+    let currentZone = 'all';
+    let lineChartInst = null;
+    let donutChartInst = null;
+
+    const I18N = {
+      ar: {
+        login_sub: 'بوابة تسجيل الدخول', login_account: 'اختر الحساب', login_pin: 'رمز الدخول (PIN)', btn_login: 'دخول إلى النظام',
+        demo_creds_title: 'رموز الدخول التجريبية:', btn_logout: 'تبديل الحساب / خروج',
+        nav_dashboard: 'لوحة التحكم', nav_clients: 'العملاء والمحلات', nav_stock: 'حمولة الشاحنة', nav_routes: 'خط السير والتسليم',
+        nav_sales: 'المبيعات والوصولات', nav_drivers: 'الموزعون والصلاحيات', nav_reports: 'الجرد والتقارير',
+        nav_dashboard_short: 'الرئيسية', nav_clients_short: 'المحلات', nav_stock_short: 'الحمولة', nav_sales_short: 'الوصولات', nav_drivers_short: 'الموزعون',
+        offline_ready: 'حفظ محلي (أوفلاين) نشط', btn_new_op: 'عملية جديدة', btn_add_client: 'إضافة محل جديد', btn_add_stock: 'إضافة صنف للحمولة',
+        btn_add_driver: 'إضافة موزع جديد', btn_save: 'حفظ البيانات', btn_save_print: 'حفظ وطباعة الوصل', btn_print: 'طباعة الوصل',
+        dash_title: 'لوحة التحكم', kpi_clients: 'المحلات', kpi_sales: 'مبيعات الكاش', kpi_debt: 'إجمالي الكريدي', kpi_van_rem: 'المتبقي بالشاحنة',
+        chart_sales: 'نظرة عامة على المبيعات والتحصيل', chart_period: 'آخر 6 أشهر', chart_status: 'توزيع العمليات', recent_act: 'آخر العمليات والوصولات', view_all: 'عرض الكل',
+        clients_sub: 'كل محل محفوظ بموقعه الجغرافي، ملخص آخر طلبية، وزر واتساب مباشر',
+        stock_sub: 'تابع الكمية المحمّلة صباحاً، المباعة، المرتجعة، والمتبقية تلقائياً',
+        routes_sub: 'إذا غاب موزع أو تغيّر، أسند منطقته لموزع آخر في ثانية واحدة',
+        sales_sub: 'اضغط أيقونة الطباعة بجانب أي عملية لاستخراج وصل حراري أو إرساله للزبون',
+        drivers_sub: 'أضف كل موزع وحدد له رمز دخول (PIN) خاص به ليرى محلاته فقط',
+        reports_sub: 'ملخص أداء كل موزع',
+        th_client: 'المحل', th_order_summary: 'ملخص الطلبية', th_type: 'النوع', th_amount: 'المبلغ', th_driver: 'الموزع', th_receipt: 'الوصل',
+        th_product: 'الصنف', th_loaded: 'المحمول', th_sold: 'المباع', th_returned: 'المرتجع', th_remaining: 'المتبقي', th_actions: 'إجراء',
+        lbl_shop: 'اسم المحل', lbl_owner: 'صاحب المحل', lbl_phone: 'رقم الهاتف', lbl_zone: 'المنطقة', lbl_driver: 'الموزع المسؤول', lbl_driver_name: 'اسم الموزع',
+        lbl_debt: 'الدين الحالي (دج)', lbl_maps: 'الموقع الجغرافي (GPS)', btn_pin_gps: 'تثبيت موقعي الآن', lbl_notes: 'ملاحظات',
+        type_cash: 'بيع كاش', type_credit: 'بيع كريدي', type_payment: 'تحصيل دين', type_return: 'مرتجع',
+        all_zones: 'الكل', btn_maps: 'الموقع', btn_call: 'اتصال', btn_wa: 'واتساب', btn_op: 'عملية', last_order: 'آخر طلبية:',
+        receipt_title: 'وصل تسليم / مبيعات', currency: 'دج', handover_btn: 'تسليم الخط لموزع جديد', search_ph: 'ابحث عن محل، رقم هاتف، أو منطقة...'
+      },
+      fr: {
+        login_sub: 'Portail de connexion', login_account: 'Choisir le compte', login_pin: 'Code PIN', btn_login: 'Se connecter',
+        demo_creds_title: 'Codes démo :', btn_logout: 'Changer de compte',
+        nav_dashboard: 'Tableau de bord', nav_clients: 'Clients & Boutiques', nav_stock: 'Stock Camion', nav_routes: 'Tournées & Transfert',
+        nav_sales: 'Ventes & Reçus', nav_drivers: 'Livreurs & Accès', nav_reports: 'Rapports',
+        nav_dashboard_short: 'Accueil', nav_clients_short: 'Clients', nav_stock_short: 'Stock', nav_sales_short: 'Reçus', nav_drivers_short: 'Livreurs',
+        offline_ready: 'Mode hors-ligne actif', btn_new_op: 'Nouvelle opération', btn_add_client: 'Ajouter boutique', btn_add_stock: 'Ajouter au camion',
+        btn_add_driver: 'Ajouter livreur', btn_save: 'Enregistrer', btn_save_print: 'Enregistrer & Imprimer', btn_print: 'Imprimer le reçu',
+        dash_title: 'Tableau de bord', kpi_clients: 'Boutiques', kpi_sales: 'Ventes Cash', kpi_debt: 'Total Crédits', kpi_van_rem: 'Restant Camion',
+        chart_sales: 'Aperçu des ventes', chart_period: '6 derniers mois', chart_status: 'Répartition', recent_act: 'Dernières opérations', view_all: 'Voir tout',
+        clients_sub: 'GPS, résumé de commande et WhatsApp direct',
+        stock_sub: 'Stock chargé, vendu, retourné et restant',
+        routes_sub: 'Transférez une zone à un autre livreur en un clic',
+        sales_sub: 'Cliquez sur l’icône imprimante pour éditer le reçu',
+        drivers_sub: 'Chaque livreur dispose de son code PIN privé',
+        reports_sub: 'Performance par livreur',
+        th_client: 'Boutique', th_order_summary: 'Commande', th_type: 'Type', th_amount: 'Montant', th_driver: 'Livreur', th_receipt: 'Reçu',
+        th_product: 'Produit', th_loaded: 'Chargé', th_sold: 'Vendu', th_returned: 'Retour', th_remaining: 'Restant', th_actions: 'Action',
+        lbl_shop: 'Boutique', lbl_owner: 'Propriétaire', lbl_phone: 'Téléphone', lbl_zone: 'Zone', lbl_driver: 'Livreur', lbl_driver_name: 'Nom du livreur',
+        lbl_debt: 'Crédit (DA)', lbl_maps: 'Position GPS', btn_pin_gps: 'Fixer ma position', lbl_notes: 'Notes',
+        type_cash: 'Cash', type_credit: 'Crédit', type_payment: 'Paiement', type_return: 'Retour',
+        all_zones: 'Tout', btn_maps: 'GPS', btn_call: 'Appel', btn_wa: 'WhatsApp', btn_op: 'Action', last_order: 'Dernière cmd :',
+        receipt_title: 'Bon de livraison / Reçu', currency: 'DA', handover_btn: 'Transférer la tournée', search_ph: 'Rechercher boutique, téléphone...'
+      },
+      en: {
+        login_sub: 'Sign in portal', login_account: 'Select Account', login_pin: 'PIN Code', btn_login: 'Sign In',
+        demo_creds_title: 'Demo PINs:', btn_logout: 'Switch Account / Logout',
+        nav_dashboard: 'Dashboard', nav_clients: 'Clients & Shops', nav_stock: 'Van Stock', nav_routes: 'Routes & Handover',
+        nav_sales: 'Sales & Receipts', nav_drivers: 'Drivers & Access', nav_reports: 'Reports',
+        nav_dashboard_short: 'Home', nav_clients_short: 'Shops', nav_stock_short: 'Stock', nav_sales_short: 'Receipts', nav_drivers_short: 'Drivers',
+        offline_ready: 'Offline mode active', btn_new_op: 'New operation', btn_add_client: 'Add shop', btn_add_stock: 'Add van stock',
+        btn_add_driver: 'Add driver', btn_save: 'Save', btn_save_print: 'Save & Print Receipt', btn_print: 'Print Receipt',
+        dash_title: 'Dashboard', kpi_clients: 'Shops', kpi_sales: 'Cash Sales', kpi_debt: 'Total Credit', kpi_van_rem: 'Van Remaining',
+        chart_sales: 'Sales Overview', chart_period: 'Last 6 months', chart_status: 'Breakdown', recent_act: 'Recent Activities', view_all: 'View all',
+        clients_sub: 'GPS pin, order summary, and direct WhatsApp',
+        stock_sub: 'Loaded, sold, returned, and remaining stock',
+        routes_sub: 'Handover any zone to a new driver in seconds',
+        sales_sub: 'Click the print icon next to any sale for a receipt',
+        drivers_sub: 'Each driver gets a private PIN to see only their shops',
+        reports_sub: 'Driver performance summary',
+        th_client: 'Shop', th_order_summary: 'Order Summary', th_type: 'Type', th_amount: 'Amount', th_driver: 'Driver', th_receipt: 'Receipt',
+        th_product: 'Product', th_loaded: 'Loaded', th_sold: 'Sold', th_returned: 'Returned', th_remaining: 'Remaining', th_actions: 'Action',
+        lbl_shop: 'Shop name', lbl_owner: 'Owner', lbl_phone: 'Phone', lbl_zone: 'Zone', lbl_driver: 'Driver', lbl_driver_name: 'Driver name',
+        lbl_debt: 'Debt (DA)', lbl_maps: 'GPS Location', btn_pin_gps: 'Pin my location', lbl_notes: 'Notes',
+        type_cash: 'Cash', type_credit: 'Credit', type_payment: 'Collection', type_return: 'Return',
+        all_zones: 'All', btn_maps: 'Maps', btn_call: 'Call', btn_wa: 'WhatsApp', btn_op: 'Action', last_order: 'Last order:',
+        receipt_title: 'Delivery Receipt', currency: 'DA', handover_btn: 'Handover route', search_ph: 'Search shop, phone...'
+      }
+    };
+
+    const DEMO_DATA = {
+      adminPin: 'admin',
+      drivers: [
+        { id: 1, name: 'كريم', phone: '0550112233', pin: '1111', zone: 'باب الزوار', active: true },
+        { id: 2, name: 'طارق', phone: '0660223344', pin: '2222', zone: 'الرويبة', active: true },
+        { id: 3, name: 'سمير', phone: '0770334455', pin: '3333', zone: 'القبة', active: true }
+      ],
+      clients: [
+        { id: 1, shop: 'سوبرماركت النصر', owner: 'أحمد بن علي', phone: '0551234567', zone: 'باب الزوار', driver: 'كريم', debt: 24500, maps: 'https://maps.google.com/?q=36.7167,3.1833', notes: 'يغلق يوم الجمعة' },
+        { id: 2, shop: 'بقالة الوفاء', owner: 'سليم مراد', phone: '0662345678', zone: 'باب الزوار', driver: 'كريم', debt: 0, maps: 'https://maps.google.com/?q=36.7200,3.1900', notes: 'الدفع كاش دائماً' },
+        { id: 3, shop: 'ميني ماركت البركة', owner: 'يوسف قاسم', phone: '0773456789', zone: 'الرويبة', driver: 'طارق', debt: 48000, maps: 'https://maps.google.com/?q=36.7380,3.2800', notes: 'يفضل التسليم صباحاً' },
+        { id: 4, shop: 'محل الأمل للمواد الغذائية', owner: 'رضا بوجمعة', phone: '0554567890', zone: 'القبة', driver: 'سمير', debt: 12000, maps: 'https://maps.google.com/?q=36.7330,3.0850', notes: 'الاتصال قبل الوصول' }
+      ],
+      transactions: [
+        { id: 101, clientId: 1, type: 'cash', amount: 35000, driver: 'كريم', order: '10 كرتون زيت + 5 علب سكر', date: '2026-12-30' },
+        { id: 102, clientId: 3, type: 'credit', amount: 28000, driver: 'طارق', order: '8 كرتون حليب + 4 علب قهوة', date: '2026-12-30' },
+        { id: 103, clientId: 4, type: 'payment', amount: 15000, driver: 'سمير', order: 'دفعة من الدين السابق', date: '2026-12-29' },
+        { id: 104, clientId: 2, type: 'cash', amount: 19500, driver: 'كريم', order: '6 كرتون عصير + 10 بسكويت', date: '2026-12-29' }
+      ],
+      vanStock: [
+        { id: 201, product: 'زيت المائدة (كرتون)', driver: 'كريم', loaded: 50, sold: 32, returned: 2 },
+        { id: 202, product: 'سكر أبيض (علبة)', driver: 'كريم', loaded: 40, sold: 25, returned: 0 },
+        { id: 203, product: 'حليب معلب (كرتون)', driver: 'طارق', loaded: 60, sold: 44, returned: 3 }
+      ]
+    };
+
+    let state = loadState();
+
+    function loadState() {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      return saved ? JSON.parse(saved) : JSON.parse(JSON.stringify(DEMO_DATA));
+    }
+    function saveState() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+    function formatMoney(n) { return Number(n || 0).toLocaleString('en-US') + ' ' + I18N[currentLang].currency; }
+
+    function populateLoginUsers() {
+      const sel = document.getElementById('loginUserSelect');
+      const adminLabel = currentLang === 'ar' ? 'صاحب العمل (Admin)' : 'Admin / Manager';
+      sel.innerHTML = `<option value="ADMIN">${adminLabel}</option>` +
+        state.drivers.filter(d => d.active !== false).map(d => `<option value="DRV:${d.name}">${d.name} (${d.zone})</option>`).join('');
+    }
+
+    function handleLogin(e) {
+      e.preventDefault();
+      const val = document.getElementById('loginUserSelect').value;
+      const pin = document.getElementById('loginPin').value.trim();
+      const err = document.getElementById('loginError');
+
+      if (val === 'ADMIN') {
+        if (pin !== (state.adminPin || 'admin')) {
+          err.classList.remove('hidden');
+          err.textContent = currentLang === 'ar' ? 'رمز الدخول غير صحيح' : 'Invalid PIN';
+          return;
+        }
+        currentUser = { role: 'admin', name: 'Admin' };
+      } else {
+        const dName = val.replace('DRV:', '');
+        const drv = state.drivers.find(d => d.name === dName);
+        if (!drv || drv.pin !== pin) {
+          err.classList.remove('hidden');
+          err.textContent = currentLang === 'ar' ? 'رمز PIN غير صحيح لهذا الموزع' : 'Invalid driver PIN';
+          return;
+        }
+        currentUser = { role: 'driver', name: drv.name };
+      }
+
+      err.classList.add('hidden');
+      document.getElementById('loginScreen').classList.add('hidden');
+      document.getElementById('appShell').classList.remove('hidden');
+      document.getElementById('mobileNav').classList.remove('hidden');
+      document.getElementById('sidebarUserBadge').textContent = currentUser.role === 'admin' ? 'Admin' : currentUser.name;
+      document.getElementById('dashRoleNote').textContent = currentUser.role === 'admin'
+        ? (currentLang === 'ar' ? 'عرض شامل لصاحب العمل (كل الموزعين والمناطق)' : 'Admin full view')
+        : (currentLang === 'ar' ? `حساب الموزع: ${currentUser.name} (محلاتك وحمولتك فقط)` : `Driver view: ${currentUser.name}`);
+
+      document.querySelectorAll('.admin-only').forEach(el => el.classList.toggle('hidden', currentUser.role !== 'admin'));
+      switchTab('dashboard');
+      renderAll();
+    }
+
+    function logout() {
+      currentUser = null;
+      document.getElementById('loginPin').value = '';
+      populateLoginUsers();
+      document.getElementById('appShell').classList.add('hidden');
+      document.getElementById('mobileNav').classList.add('hidden');
+      document.getElementById('loginScreen').classList.remove('hidden');
+    }
+
+    function visibleClients() {
+      return currentUser && currentUser.role === 'driver'
+        ? state.clients.filter(c => c.driver === currentUser.name)
+        : state.clients;
+    }
+    function visibleTransactions() {
+      return currentUser && currentUser.role === 'driver'
+        ? state.transactions.filter(t => t.driver === currentUser.name)
+        : state.transactions;
+    }
+    function visibleStock() {
+      return currentUser && currentUser.role === 'driver'
+        ? state.vanStock.filter(s => s.driver === currentUser.name)
+        : state.vanStock;
+    }
+
+    function buildWhatsAppLink(client, customText = null) {
+      const raw = String(client.phone || '').replace(/\D/g, '');
+      const intl = raw.startsWith('0') ? '213' + raw.slice(1) : (raw.startsWith('213') ? raw : '213' + raw);
+      if (customText) return `https://wa.me/${intl}?text=${encodeURIComponent(customText)}`;
+      const lastTx = [...state.transactions].reverse().find(tx => tx.clientId === client.id);
+      const txt = `السلام عليكم ${client.shop}\nالرصيد/الكريدي الحالي: ${formatMoney(client.debt)}\nآخر طلبية: ${lastTx && lastTx.order ? lastTx.order : '—'}`;
+      return `https://wa.me/${intl}?text=${encodeURIComponent(txt)}`;
+    }
+
+    function openReceipt(txId) {
+      const tx = state.transactions.find(x => x.id === txId);
+      if (!tx) return;
+      const client = state.clients.find(c => c.id === tx.clientId);
+      const b = txBadge(tx.type);
+      document.getElementById('receiptPrintArea').innerHTML = `
+        <div class="text-center border-b border-dashed border-gray-300 pb-3">
+          <div class="text-xl font-black text-brand-dark">Distro<span class="text-brand-red">CRM</span></div>
+          <div class="text-[11px] font-bold text-gray-500">${I18N[currentLang].receipt_title} #${tx.id.toString().slice(-4)}</div>
+          <div class="text-[11px] text-gray-400 tabular-nums">${tx.date}</div>
+        </div>
+        <div class="space-y-1.5 text-xs border-b border-dashed border-gray-300 pb-3">
+          <div class="flex justify-between"><span class="text-gray-500">${I18N[currentLang].th_client}:</span><span class="font-bold">${client ? client.shop : '—'}</span></div>
+          <div class="flex justify-between"><span class="text-gray-500">${I18N[currentLang].th_driver}:</span><span class="font-bold">${tx.driver}</span></div>
+          <div class="flex justify-between"><span class="text-gray-500">${I18N[currentLang].th_type}:</span><span class="font-bold">${b.label}</span></div>
+        </div>
+        <div class="text-xs border-b border-dashed border-gray-300 pb-3">
+          <div class="text-gray-500 font-bold mb-1">${I18N[currentLang].th_order_summary}:</div>
+          <div class="font-semibold text-gray-800">${tx.order || '—'}</div>
+        </div>
+        <div class="space-y-1.5 pt-1">
+          <div class="flex justify-between text-base font-black"><span>${I18N[currentLang].th_amount}:</span><span class="tabular-nums">${formatMoney(tx.amount)}</span></div>
+          ${client ? `<div class="flex justify-between text-xs font-bold text-brand-red"><span>${I18N[currentLang].kpi_debt}:</span><span class="tabular-nums">${formatMoney(client.debt)}</span></div>` : ''}
+        </div>
+        <div class="text-center text-[10px] text-gray-400 pt-2">شكراً لتعاملكم معنا • DistroCRM</div>
+      `;
+      if (client) {
+        const waText = `وصل #${tx.id.toString().slice(-4)} - ${client.shop}\nالتاريخ: ${tx.date}\nالنوع: ${b.label}\nالطلبية: ${tx.order || '—'}\nالمبلغ: ${formatMoney(tx.amount)}\nالرصيد/الكريدي الحالي: ${formatMoney(client.debt)}\nالموزع: ${tx.driver}`;
+        document.getElementById('receiptWaBtn').href = buildWhatsAppLink(client, waText);
+      }
+      document.getElementById('receiptModal').classList.remove('hidden');
+      document.getElementById('receiptModal').classList.add('flex');
+    }
+
+    function captureGPS() {
+      const status = document.getElementById('gpsStatus');
+      if (!navigator.geolocation) return alert('GPS not supported');
+      status.classList.remove('hidden', 'text-red-600');
+      status.textContent = currentLang === 'ar' ? 'جاري تحديد الموقع...' : 'Locating...';
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const lat = pos.coords.latitude.toFixed(6), lng = pos.coords.longitude.toFixed(6);
+          document.getElementById('cMaps').value = `https://maps.google.com/?q=${lat},${lng}`;
+          status.className = 'text-[11px] font-bold text-emerald-700';
+          status.textContent = `${lat}, ${lng}`;
+        },
+        () => {
+          status.className = 'text-[11px] font-bold text-red-600';
+          status.textContent = currentLang === 'ar' ? 'فعّل GPS وامنح الإذن' : 'Enable GPS permission';
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    }
+
+    function setLanguage(lang) {
+      currentLang = lang;
+      const root = document.getElementById('htmlRoot');
+      root.lang = lang;
+      root.dir = lang === 'ar' ? 'rtl' : 'ltr';
+      document.querySelectorAll('.lang-btn').forEach(btn => {
+        const active = btn.dataset.lang === lang;
+        btn.className = `lang-btn px-2.5 py-1 rounded-lg text-xs font-extrabold transition ${active ? 'bg-brand-red text-white shadow-sm' : 'text-gray-500'}`;
+      });
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const k = el.getAttribute('data-i18n');
+        if (I18N[lang][k]) el.textContent = I18N[lang][k];
+      });
+      document.getElementById('globalSearch').placeholder = I18N[lang].search_ph;
+      populateLoginUsers();
+      if (currentUser) renderAll();
+    }
+
+    function switchTab(tab) {
+      document.querySelectorAll('.tab-view').forEach(s => s.classList.add('hidden'));
+      document.getElementById('tab-' + tab).classList.remove('hidden');
+      document.querySelectorAll('#desktopNav .nav-item').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+      document.querySelectorAll('.mob-nav').forEach(b => {
+        const a = b.dataset.tab === tab;
+        b.classList.toggle('text-brand-red', a);
+        b.classList.toggle('text-gray-400', !a);
+      });
+      if (tab === 'dashboard') renderCharts();
+    }
+
+    function txBadge(type) {
+      const t = I18N[currentLang];
+      const map = {
+        cash: { label: t.type_cash, cls: 'bg-emerald-50 text-emerald-700', icon: 'ph-wallet' },
+        credit: { label: t.type_credit, cls: 'bg-red-50 text-red-700', icon: 'ph-clock-countdown' },
+        payment: { label: t.type_payment, cls: 'bg-blue-50 text-blue-700', icon: 'ph-coins' },
+        return: { label: t.type_return, cls: 'bg-amber-50 text-amber-700', icon: 'ph-arrow-u-up-left' }
+      };
+      return map[type] || map.cash;
+    }
+
+    function renderKPIs() {
+      const clients = visibleClients(), txs = visibleTransactions(), stock = visibleStock();
+      document.getElementById('kpiClients').textContent = clients.length;
+      document.getElementById('kpiCash').textContent = formatMoney(txs.filter(t => t.type === 'cash' || t.type === 'payment').reduce((a, b) => a + b.amount, 0));
+      document.getElementById('kpiDebt').textContent = formatMoney(clients.reduce((a, b) => a + (b.debt || 0), 0));
+      document.getElementById('kpiVanRem').textContent = stock.reduce((a, b) => a + Math.max(0, b.loaded - b.sold - b.returned), 0);
+    }
+
+    function renderCharts() {
+      const t = I18N[currentLang], txs = visibleTransactions();
+      if (lineChartInst) lineChartInst.destroy();
+      lineChartInst = new Chart(document.getElementById('salesLineChart'), {
+        type: 'line',
+        data: { labels: ['Jul','Aug','Sep','Oct','Nov','Dec'], datasets: [{ data: [120,195,160,240,215,290], borderColor: '#DC2626', backgroundColor: 'rgba(220,38,38,0.1)', fill: true, tension: 0.4, borderWidth: 3 }] },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { grid: { color: '#F3F4F6' } }, x: { grid: { display: false } } } }
+      });
+      const c = { cash: txs.filter(x => x.type === 'cash').length, credit: txs.filter(x => x.type === 'credit').length, payment: txs.filter(x => x.type === 'payment').length, return: txs.filter(x => x.type === 'return').length };
+      if (donutChartInst) donutChartInst.destroy();
+      donutChartInst = new Chart(document.getElementById('statusDonutChart'), {
+        type: 'doughnut',
+        data: { labels: [t.type_cash, t.type_credit, t.type_payment, t.type_return], datasets: [{ data: [c.cash, c.credit, c.payment, c.return], backgroundColor: ['#059669','#DC2626','#2563EB','#F59E0B'], borderWidth: 0 }] },
+        options: { responsive: true, maintainAspectRatio: false, cutout: '70%', plugins: { legend: { display: false } } }
+      });
+      document.getElementById('donutLegend').innerHTML = `
+        <div class="flex justify-between"><span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-emerald-600"></span>${t.type_cash}</span><span>${c.cash}</span></div>
+        <div class="flex justify-between"><span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-red-600"></span>${t.type_credit}</span><span>${c.credit}</span></div>
+        <div class="flex justify-between"><span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-blue-600"></span>${t.type_payment}</span><span>${c.payment}</span></div>
+        <div class="flex justify-between"><span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>${t.type_return}</span><span>${c.return}</span></div>
+      `;
+    }
+
+    function renderClients() {
+      const t = I18N[currentLang], q = (document.getElementById('globalSearch').value || '').toLowerCase();
+      const base = visibleClients();
+      const zones = ['all', ...new Set(base.map(c => c.zone))];
+      document.getElementById('zoneFilterBar').innerHTML = zones.map(z => `<button onclick="currentZone='${z}';renderClients()" class="px-3.5 py-1.5 rounded-full text-xs font-bold border ${currentZone === z ? 'bg-brand-red border-brand-red text-white' : 'bg-white border-gray-200 text-gray-600'}">${z === 'all' ? t.all_zones : z}</button>`).join('');
+      const list = base.filter(c => (currentZone === 'all' || c.zone === currentZone) && (!q || c.shop.toLowerCase().includes(q) || c.phone.includes(q) || c.zone.toLowerCase().includes(q)));
+      document.getElementById('clientsGrid').innerHTML = list.map(c => {
+        const lastTx = [...state.transactions].reverse().find(tx => tx.clientId === c.id);
+        return `
+        <div class="card-white rounded-2xl p-5 flex flex-col justify-between gap-4">
+          <div>
+            <div class="flex items-start justify-between mb-2">
+              <div><h3 class="text-base font-black text-brand-dark">${c.shop}</h3><p class="text-xs font-semibold text-brand-muted">${c.owner} • ${c.zone}</p></div>
+              <button onclick="openClientModal(${c.id})" class="p-1.5 rounded-lg text-gray-400 hover:bg-gray-100"><i class="ph-bold ph-pencil-simple"></i></button>
+            </div>
+            <div class="flex items-center justify-between bg-gray-50 rounded-xl p-3 mb-2">
+              <span class="text-xs font-bold text-gray-500">${t.kpi_debt}</span>
+              <span class="text-base font-black tabular-nums ${c.debt > 0 ? 'text-brand-red' : 'text-emerald-600'}">${formatMoney(c.debt)}</span>
+            </div>
+            ${lastTx && lastTx.order ? `<div class="text-xs bg-red-50/60 border border-red-100 rounded-xl px-3 py-2 mb-2"><span class="font-extrabold text-brand-red">${t.last_order}</span> ${lastTx.order}</div>` : ''}
+            <div class="flex items-center gap-2 text-xs font-semibold text-gray-500"><i class="ph-fill ph-truck text-brand-red"></i><span>${c.driver}</span></div>
+          </div>
+          <div class="grid grid-cols-4 gap-1.5 pt-3 border-t border-gray-100">
+            <a href="${c.maps || '#'}" target="_blank" rel="noopener" class="flex flex-col items-center py-2 rounded-xl bg-blue-50 text-blue-700 text-[11px] font-bold"><i class="ph-fill ph-map-pin text-base"></i><span>${t.btn_maps}</span></a>
+            <a href="tel:${c.phone}" class="flex flex-col items-center py-2 rounded-xl bg-gray-100 text-gray-800 text-[11px] font-bold"><i class="ph-fill ph-phone-call text-base"></i><span>${t.btn_call}</span></a>
+            <a href="${buildWhatsAppLink(c)}" target="_blank" rel="noopener" class="flex flex-col items-center py-2 rounded-xl bg-emerald-50 text-emerald-700 text-[11px] font-bold"><i class="ph-fill ph-whatsapp-logo text-base"></i><span>${t.btn_wa}</span></a>
+            <button onclick="openTransactionModal(${c.id})" class="flex flex-col items-center py-2 rounded-xl bg-brand-red text-white text-[11px] font-bold"><i class="ph-bold ph-plus text-base"></i><span>${t.btn_op}</span></button>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    function renderStock() {
+      document.getElementById('stockTableBody').innerHTML = visibleStock().map(i => `
+        <tr class="hover:bg-gray-50">
+          <td class="px-5 py-3.5 font-bold">${i.product}</td>
+          <td class="px-5 py-3.5 text-gray-600">${i.driver}</td>
+          <td class="px-5 py-3.5 text-center font-bold tabular-nums">${i.loaded}</td>
+          <td class="px-5 py-3.5 text-center font-bold text-emerald-600 tabular-nums">${i.sold}</td>
+          <td class="px-5 py-3.5 text-center font-bold text-amber-600 tabular-nums">${i.returned}</td>
+          <td class="px-5 py-3.5 text-center"><span class="px-2.5 py-1 rounded-full bg-red-50 text-brand-red font-black tabular-nums">${Math.max(0, i.loaded - i.sold - i.returned)}</span></td>
+          <td class="px-5 py-3.5 text-end"><button onclick="openStockModal(${i.id})" class="p-1.5 rounded-lg bg-gray-100"><i class="ph-bold ph-pencil-simple"></i></button></td>
+        </tr>`).join('');
+    }
+
+    function renderRoutes() {
+      const t = I18N[currentLang];
+      const zones = [...new Set(state.clients.map(c => c.zone))];
+      document.getElementById('routesHandoverGrid').innerHTML = zones.map(z => {
+        const shops = state.clients.filter(c => c.zone === z);
+        return `
+        <div class="card-white rounded-2xl p-5 flex flex-col justify-between gap-4">
+          <div>
+            <div class="flex justify-between mb-3"><span class="px-3 py-1 rounded-full bg-red-50 text-brand-red text-xs font-extrabold">${z}</span><span class="text-xs font-bold text-gray-500">${shops.length} ${t.nav_clients_short}</span></div>
+            <div class="text-sm flex justify-between"><span class="text-gray-500">${t.th_driver}:</span><span class="font-bold">${[...new Set(shops.map(s => s.driver))].join(', ')}</span></div>
+          </div>
+          <button onclick="handoverZone('${z}')" class="w-full py-2.5 rounded-xl bg-brand-dark hover:bg-brand-red text-white text-xs font-bold transition">${t.handover_btn}</button>
+        </div>`;
+      }).join('');
+    }
+    function handoverZone(zone) {
+      const name = prompt(currentLang === 'ar' ? `الموزع الجديد لمنطقة (${zone}):` : `New driver for (${zone}):`);
+      if (!name) return;
+      state.clients.forEach(c => { if (c.zone === zone) c.driver = name.trim(); });
+      saveState(); renderAll();
+    }
+
+    function renderTransactions() {
+      const sorted = [...visibleTransactions()].reverse();
+      document.getElementById('recentActivitiesList').innerHTML = sorted.slice(0, 5).map(tx => {
+        const c = state.clients.find(x => x.id === tx.clientId), b = txBadge(tx.type);
+        return `<div class="py-3 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0"><div class="w-9 h-9 rounded-xl ${b.cls} flex items-center justify-center shrink-0"><i class="ph-fill ${b.icon} text-lg"></i></div>
+          <div class="min-w-0"><div class="text-sm font-bold truncate">${c ? c.shop : '—'}</div><div class="text-xs text-brand-muted truncate">${b.label} • ${tx.order || tx.driver}</div></div></div>
+          <div class="flex items-center gap-2 shrink-0"><div class="text-end"><div class="text-sm font-black tabular-nums">${formatMoney(tx.amount)}</div><div class="text-[11px] text-gray-400">${tx.date}</div></div>
+          <button onclick="openReceipt(${tx.id})" class="p-2 rounded-xl bg-gray-100 hover:bg-brand-red hover:text-white transition"><i class="ph-bold ph-printer"></i></button></div>
+        </div>`;
+      }).join('');
+
+      document.getElementById('transactionsTableBody').innerHTML = sorted.map(tx => {
+        const c = state.clients.find(x => x.id === tx.clientId), b = txBadge(tx.type);
+        return `<tr class="hover:bg-gray-50">
+          <td class="px-4 py-3.5 font-bold">${c ? c.shop : '—'}</td>
+          <td class="px-4 py-3.5 text-xs text-gray-600 max-w-xs">${tx.order || '—'}</td>
+          <td class="px-4 py-3.5"><span class="px-2.5 py-1 rounded-full text-xs font-bold ${b.cls}">${b.label}</span></td>
+          <td class="px-4 py-3.5 font-black tabular-nums">${formatMoney(tx.amount)}</td>
+          <td class="px-4 py-3.5 text-gray-600">${tx.driver}</td>
+          <td class="px-4 py-3.5 text-end"><button onclick="openReceipt(${tx.id})" class="px-3 py-1.5 rounded-xl bg-gray-100 hover:bg-brand-red hover:text-white text-xs font-bold transition"><i class="ph-bold ph-printer"></i></button></td>
+        </tr>`;
+      }).join('');
+    }
+
+    function renderDrivers() {
+      document.getElementById('driversGrid').innerHTML = state.drivers.map(d => `
+        <div class="card-white rounded-2xl p-5 flex flex-col justify-between gap-4">
+          <div>
+            <div class="flex items-start justify-between mb-3">
+              <div class="flex items-center gap-3">
+                <div class="w-11 h-11 rounded-2xl bg-red-50 text-brand-red flex items-center justify-center"><i class="ph-fill ph-user text-xl"></i></div>
+                <div><h3 class="font-black text-brand-dark">${d.name}</h3><p class="text-xs text-brand-muted">${d.zone}</p></div>
+              </div>
+              <button onclick="openDriverModal(${d.id})" class="p-1.5 rounded-lg text-gray-400 hover:bg-gray-100"><i class="ph-bold ph-pencil-simple"></i></button>
+            </div>
+            <div class="space-y-1.5 text-xs bg-gray-50 rounded-xl p-3">
+              <div class="flex justify-between"><span class="text-gray-500">الهاتف:</span><span class="font-bold" dir="ltr">${d.phone}</span></div>
+              <div class="flex justify-between"><span class="text-gray-500">رمز الدخول PIN:</span><code class="bg-white px-2 py-0.5 rounded border font-black">${d.pin}</code></div>
+            </div>
+          </div>
+          <button onclick="toggleDriverActive(${d.id})" class="w-full py-2 rounded-xl text-xs font-bold ${d.active !== false ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'}">
+            ${d.active !== false ? 'حساب نشط (اضغط للتعطيل)' : 'حساب معطّل (اضغط للتفعيل)'}
+          </button>
+        </div>`).join('');
+    }
+    function toggleDriverActive(id) {
+      const d = state.drivers.find(x => x.id === id);
+      if (d) d.active = d.active === false ? true : false;
+      saveState(); renderDrivers(); populateLoginUsers();
+    }
+
+    function renderReports() {
+      const t = I18N[currentLang];
+      document.getElementById('driverReportsGrid').innerHTML = state.drivers.map(d => {
+        const cash = state.transactions.filter(x => x.driver === d.name && (x.type === 'cash' || x.type === 'payment')).reduce((a, b) => a + b.amount, 0);
+        const debt = state.clients.filter(c => c.driver === d.name).reduce((a, b) => a + (b.debt || 0), 0);
+        return `<div class="card-white rounded-2xl p-5">
+          <div class="font-black text-base mb-3">${d.name} (${d.zone})</div>
+          <div class="space-y-1.5 text-sm">
+            <div class="flex justify-between"><span class="text-gray-500">${t.kpi_sales}:</span><span class="font-black text-emerald-600 tabular-nums">${formatMoney(cash)}</span></div>
+            <div class="flex justify-between"><span class="text-gray-500">${t.kpi_debt}:</span><span class="font-black text-brand-red tabular-nums">${formatMoney(debt)}</span></div>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    function fillDriverSelect(id, selected = '') {
+      const sel = document.getElementById(id);
+      const list = currentUser && currentUser.role === 'driver' ? [{ name: currentUser.name }] : state.drivers;
+      sel.innerHTML = list.map(d => `<option value="${d.name}" ${d.name === selected ? 'selected' : ''}>${d.name}</option>`).join('');
+    }
+
+    function openDriverModal(id = null) {
+      document.getElementById('dId').value = id || '';
+      if (id) {
+        const d = state.drivers.find(x => x.id === id);
+        document.getElementById('dName').value = d.name; document.getElementById('dPhone').value = d.phone;
+        document.getElementById('dPin').value = d.pin; document.getElementById('dZone').value = d.zone;
+      } else { document.querySelector('#driverModal form').reset(); }
+      document.getElementById('driverModal').classList.remove('hidden'); document.getElementById('driverModal').classList.add('flex');
+    }
+    function saveDriver(e) {
+      e.preventDefault();
+      const id = document.getElementById('dId').value;
+      const obj = { id: id ? Number(id) : Date.now(), name: document.getElementById('dName').value.trim(), phone: document.getElementById('dPhone').value.trim(), pin: document.getElementById('dPin').value.trim(), zone: document.getElementById('dZone').value.trim(), active: true };
+      if (id) { const idx = state.drivers.findIndex(x => x.id === Number(id)); if (idx !== -1) state.drivers[idx] = obj; } else { state.drivers.push(obj); }
+      saveState(); closeModal('driverModal'); populateLoginUsers(); renderAll();
+    }
+
+    function openClientModal(id = null) {
+      document.getElementById('cId').value = id || '';
+      document.getElementById('gpsStatus').classList.add('hidden');
+      if (id) {
+        const c = state.clients.find(x => x.id === id);
+        document.getElementById('cShop').value = c.shop; document.getElementById('cOwner').value = c.owner;
+        document.getElementById('cPhone').value = c.phone; document.getElementById('cZone').value = c.zone;
+        document.getElementById('cDebt').value = c.debt; document.getElementById('cMaps').value = c.maps || '';
+        document.getElementById('cNotes').value = c.notes || ''; fillDriverSelect('cDriver', c.driver);
+      } else { document.querySelector('#clientModal form').reset(); fillDriverSelect('cDriver', currentUser?.role === 'driver' ? currentUser.name : ''); }
+      document.getElementById('clientModal').classList.remove('hidden'); document.getElementById('clientModal').classList.add('flex');
+    }
+    function saveClient(e) {
+      e.preventDefault();
+      const id = document.getElementById('cId').value;
+      const obj = { id: id ? Number(id) : Date.now(), shop: document.getElementById('cShop').value.trim(), owner: document.getElementById('cOwner').value.trim(), phone: document.getElementById('cPhone').value.trim(), zone: document.getElementById('cZone').value.trim(), driver: document.getElementById('cDriver').value, debt: Number(document.getElementById('cDebt').value) || 0, maps: document.getElementById('cMaps').value.trim(), notes: document.getElementById('cNotes').value.trim() };
+      if (id) { const idx = state.clients.findIndex(x => x.id === Number(id)); if (idx !== -1) state.clients[idx] = obj; } else { state.clients.push(obj); }
+      saveState(); closeModal('clientModal'); renderAll();
+    }
+
+    function openTransactionModal(clientId = null) {
+      const sel = document.getElementById('tClient');
+      sel.innerHTML = visibleClients().map(c => `<option value="${c.id}" ${c.id === clientId ? 'selected' : ''}>${c.shop} (${c.zone})</option>`).join('');
+      document.getElementById('tAmount').value = ''; document.getElementById('tOrder').value = '';
+      document.getElementById('txModal').classList.remove('hidden'); document.getElementById('txModal').classList.add('flex');
+    }
+    function saveTransaction(e) {
+      e.preventDefault();
+      const clientId = Number(document.getElementById('tClient').value);
+      const type = document.getElementById('tType').value;
+      const amount = Number(document.getElementById('tAmount').value);
+      const order = document.getElementById('tOrder').value.trim();
+      const client = state.clients.find(c => c.id === clientId);
+      const driver = currentUser?.role === 'driver' ? currentUser.name : (client ? client.driver : 'Admin');
+      if (client) {
+        if (type === 'credit') client.debt += amount;
+        if (type === 'payment' || type === 'return') client.debt = Math.max(0, client.debt - amount);
+      }
+      const newTx = { id: Date.now(), clientId, type, amount, driver, order, date: new Date().toISOString().slice(0, 10) };
+      state.transactions.push(newTx);
+      saveState(); closeModal('txModal'); renderAll();
+      openReceipt(newTx.id);
+    }
+
+    function openStockModal(id = null) {
+      document.getElementById('sId').value = id || '';
+      if (id) {
+        const s = state.vanStock.find(x => x.id === id);
+        document.getElementById('sProduct').value = s.product; fillDriverSelect('sDriver', s.driver);
+        document.getElementById('sLoaded').value = s.loaded; document.getElementById('sSold').value = s.sold; document.getElementById('sReturned').value = s.returned;
+      } else { document.querySelector('#stockModal form').reset(); fillDriverSelect('sDriver', currentUser?.role === 'driver' ? currentUser.name : ''); }
+      document.getElementById('stockModal').classList.remove('hidden'); document.getElementById('stockModal').classList.add('flex');
+    }
+    function saveStock(e) {
+      e.preventDefault();
+      const id = document.getElementById('sId').value;
+      const obj = { id: id ? Number(id) : Date.now(), product: document.getElementById('sProduct').value.trim(), driver: document.getElementById('sDriver').value, loaded: Number(document.getElementById('sLoaded').value) || 0, sold: Number(document.getElementById('sSold').value) || 0, returned: Number(document.getElementById('sReturned').value) || 0 };
+      if (id) { const idx = state.vanStock.findIndex(x => x.id === Number(id)); if (idx !== -1) state.vanStock[idx] = obj; } else { state.vanStock.push(obj); }
+      saveState(); closeModal('stockModal'); renderAll();
+    }
+
+    function closeModal(id) { document.getElementById(id).classList.add('hidden'); document.getElementById(id).classList.remove('flex'); }
+    function renderAll() { renderKPIs(); renderCharts(); renderClients(); renderStock(); renderRoutes(); renderTransactions(); renderDrivers(); renderReports(); }
+
+    setLanguage('ar');
+  </script>
+  <script>
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js');
+  }
+</script>
+</body>
+</html>
